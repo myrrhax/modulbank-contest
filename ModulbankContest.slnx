@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ModulbankContest.Api/ModulbankContest.Api.csproj" />
+  <Project Path="ModulbankContest.Tests/ModulbankContest.Tests.csproj" />
+</Solution>
