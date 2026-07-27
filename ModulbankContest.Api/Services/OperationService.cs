@@ -20,41 +20,61 @@ public sealed class OperationService(
     {
         logger.LogInformation("Creating operation {OperationId}", request.OperationId);
 
-        if (await dbContext.Operations.AnyAsync(
-                operation => operation.OperationId == request.OperationId,
-                cancellationToken))
-        {
-            logger.LogWarning("Operation {OperationId} already exists", request.OperationId);
-            throw new OperationAlreadyExistsException(request.OperationId);
-        }
-
-        var now = DateTimeOffset.UtcNow;
-        var operation = new Operation
-        {
-            OperationId = request.OperationId,
-            Amount = decimal.Parse(request.Amount, CultureInfo.InvariantCulture),
-            Currency = request.Currency,
-            Description = request.Description,
-            Status = ParseDefaultStatus(),
-            ProviderPaymentId = null,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
-
-        dbContext.Operations.Add(operation);
+        await using var transaction = dbContext.Database.IsRelational()
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
 
         try
         {
+            if (await dbContext.Operations.AnyAsync(
+                    operation => operation.OperationId == request.OperationId,
+                    cancellationToken))
+            {
+                logger.LogWarning("Operation {OperationId} already exists", request.OperationId);
+                throw new OperationAlreadyExistsException(request.OperationId);
+            }
+
+            var now = DateTimeOffset.UtcNow;
+            var status = ParseDefaultStatus();
+            var operation = new Operation
+            {
+                OperationId = request.OperationId,
+                Amount = decimal.Parse(request.Amount, CultureInfo.InvariantCulture),
+                Currency = request.Currency,
+                Description = request.Description,
+                Status = status,
+                ProviderPaymentId = null,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+
+            var history = new OperationHistory
+            {
+                OperationId = operation.OperationId,
+                Type = status,
+                FromStatus = null,
+                ToStatus = status,
+                Message = options.Value.CreateHistoryMessage,
+                OccuredAt = now
+            };
+
+            dbContext.Operations.Add(operation);
+            dbContext.OperationHistory.Add(history);
             await dbContext.SaveChangesAsync(cancellationToken);
+
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            logger.LogInformation("Operation {OperationId} created", operation.OperationId);
+            return ToDto(operation);
         }
         catch (DbUpdateException exception) when (IsUniqueConstraintViolation(exception))
         {
             logger.LogWarning(exception, "Operation with Id {OperationId} already exists", request.OperationId);
             throw new OperationAlreadyExistsException(request.OperationId);
         }
-
-        logger.LogInformation("Operation {OperationId} created", operation.OperationId);
-        return ToDto(operation);
     }
 
     private OperationStatus ParseDefaultStatus()

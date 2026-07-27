@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using ModulbankContest.Api;
 using ModulbankContest.Api.Dto;
 using ModulbankContest.Api.Data;
+using ModulbankContest.Api.Entities;
 using ModulbankContest.Api.Options;
 using ModulbankContest.Api.Services;
 
@@ -26,6 +28,12 @@ public sealed class OperationServiceTests
         Assert.Equal(OperationStatus.CREATED, result.Status);
         Assert.Null(result.ProviderPaymentId);
         Assert.Equal(1, await context.Operations.CountAsync(CancellationToken.None));
+        var history = await context.OperationHistory.SingleAsync(CancellationToken.None);
+        Assert.Equal("operation-123", history.OperationId);
+        Assert.Equal(OperationStatus.CREATED, history.Type);
+        Assert.Null(history.FromStatus);
+        Assert.Equal(OperationStatus.CREATED, history.ToStatus);
+        Assert.Equal("Operation created.", history.Message);
     }
 
     [Fact]
@@ -39,6 +47,8 @@ public sealed class OperationServiceTests
 
         await Assert.ThrowsAsync<OperationAlreadyExistsException>(
             () => service.CreateAsync(request, CancellationToken.None));
+
+        Assert.Equal(1, await context.OperationHistory.CountAsync(CancellationToken.None));
     }
 
     private static OperationsDbContext CreateContext()
@@ -57,7 +67,8 @@ public sealed class OperationServiceTests
             SupportedCurrencies = ["RUB"],
             DefaultStatus = "CREATED",
             UnsupportedCurrencyMessage = "Currency is not supported.",
-            ConflictTitle = "Operation already exists"
+            ConflictTitle = "Operation already exists",
+            CreateHistoryMessage = "Operation created."
         });
 
         return new OperationService(context, options, NullLogger<OperationService>.Instance);

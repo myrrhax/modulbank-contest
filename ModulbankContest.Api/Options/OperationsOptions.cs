@@ -11,4 +11,6 @@ public sealed class OperationsOptions
     public string UnsupportedCurrencyMessage { get; init; } = string.Empty;
 
     public string ConflictTitle { get; init; } = string.Empty;
+
+    public string CreateHistoryMessage { get; init; } = string.Empty;
 }
