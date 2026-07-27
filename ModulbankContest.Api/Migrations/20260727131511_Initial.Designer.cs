@@ -77,7 +77,7 @@ namespace ModulbankContest.Api.Migrations
                     b.ToTable("operations", (string)null);
                 });
 
-            modelBuilder.Entity("ModulbankContest.Api.Entities.OperationHistory", b =>
+            modelBuilder.Entity("ModulbankContest.Api.Entities.OperationEvent", b =>
                 {
                     b.Property<long>("EventId")
                         .ValueGeneratedOnAdd()
@@ -126,10 +126,10 @@ namespace ModulbankContest.Api.Migrations
                     b.ToTable("operation_history", (string)null);
                 });
 
-            modelBuilder.Entity("ModulbankContest.Api.Entities.OperationHistory", b =>
+            modelBuilder.Entity("ModulbankContest.Api.Entities.OperationEvent", b =>
                 {
                     b.HasOne("ModulbankContest.Api.Entities.Operation", "Operation")
-                        .WithMany("HistoryEvents")
+                        .WithMany("Events")
                         .HasForeignKey("OperationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -139,7 +139,7 @@ namespace ModulbankContest.Api.Migrations
 
             modelBuilder.Entity("ModulbankContest.Api.Entities.Operation", b =>
                 {
-                    b.Navigation("HistoryEvents");
+                    b.Navigation("Events");
                 });
 #pragma warning restore 612, 618
         }

@@ -7,7 +7,7 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
 {
     public DbSet<Operation> Operations => Set<Operation>();
 
-    public DbSet<OperationHistory> OperationHistory => Set<OperationHistory>();
+    public DbSet<OperationEvent> OperationEvents => Set<OperationEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -56,53 +56,53 @@ public sealed class OperationsDbContext(DbContextOptions<OperationsDbContext> op
                 .HasColumnName("updated_at")
                 .IsRequired();
 
-            entity.HasMany(operation => operation.HistoryEvents)
-                .WithOne(history => history.Operation)
-                .HasForeignKey(history => history.OperationId)
+            entity.HasMany(operation => operation.Events)
+                .WithOne(operationEvent => operationEvent.Operation)
+                .HasForeignKey(operationEvent => operationEvent.OperationId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
-        modelBuilder.Entity<OperationHistory>(entity =>
+        modelBuilder.Entity<OperationEvent>(entity =>
         {
             entity.ToTable("operation_history");
-            entity.HasKey(history => history.EventId);
+            entity.HasKey(operationEvent => operationEvent.EventId);
 
-            entity.Property(history => history.EventId)
+            entity.Property(operationEvent => operationEvent.EventId)
                 .HasColumnName("event_id")
                 .ValueGeneratedOnAdd();
 
-            entity.Property(history => history.OperationId)
+            entity.Property(operationEvent => operationEvent.OperationId)
                 .HasColumnName("operation_id")
                 .HasMaxLength(128)
                 .IsRequired();
 
-            entity.Property(history => history.Type)
+            entity.Property(operationEvent => operationEvent.Type)
                 .HasColumnName("type")
                 .HasConversion<string>()
                 .HasMaxLength(32)
                 .IsRequired();
 
-            entity.Property(history => history.FromStatus)
+            entity.Property(operationEvent => operationEvent.FromStatus)
                 .HasColumnName("from_status")
                 .HasConversion<string>()
                 .HasMaxLength(32);
 
-            entity.Property(history => history.ToStatus)
+            entity.Property(operationEvent => operationEvent.ToStatus)
                 .HasColumnName("to_status")
                 .HasConversion<string>()
                 .HasMaxLength(32)
                 .IsRequired();
 
-            entity.Property(history => history.Message)
+            entity.Property(operationEvent => operationEvent.Message)
                 .HasColumnName("message")
                 .HasMaxLength(1024)
                 .IsRequired();
 
-            entity.Property(history => history.OccuredAt)
+            entity.Property(operationEvent => operationEvent.OccuredAt)
                 .HasColumnName("occured_at")
                 .IsRequired();
 
-            entity.HasIndex(history => history.OperationId);
+            entity.HasIndex(operationEvent => operationEvent.OperationId);
         });
     }
 }

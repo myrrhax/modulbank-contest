@@ -28,12 +28,12 @@ public sealed class OperationServiceTests
         Assert.Equal(OperationStatus.CREATED, result.Status);
         Assert.Null(result.ProviderPaymentId);
         Assert.Equal(1, await context.Operations.CountAsync(CancellationToken.None));
-        var history = await context.OperationHistory.SingleAsync(CancellationToken.None);
-        Assert.Equal("operation-123", history.OperationId);
-        Assert.Equal(OperationStatus.CREATED, history.Type);
-        Assert.Null(history.FromStatus);
-        Assert.Equal(OperationStatus.CREATED, history.ToStatus);
-        Assert.Equal("Operation created.", history.Message);
+        var operationEvent = await context.OperationEvents.SingleAsync(CancellationToken.None);
+        Assert.Equal("operation-123", operationEvent.OperationId);
+        Assert.Equal(OperationStatus.CREATED, operationEvent.Type);
+        Assert.Null(operationEvent.FromStatus);
+        Assert.Equal(OperationStatus.CREATED, operationEvent.ToStatus);
+        Assert.Equal("Operation created.", operationEvent.Message);
     }
 
     [Fact]
@@ -48,7 +48,71 @@ public sealed class OperationServiceTests
         await Assert.ThrowsAsync<OperationAlreadyExistsException>(
             () => service.CreateAsync(request, CancellationToken.None));
 
-        Assert.Equal(1, await context.OperationHistory.CountAsync(CancellationToken.None));
+        Assert.Equal(1, await context.OperationEvents.CountAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task GetEventsAsync_ReturnsOperationEventsSortedByEventId()
+    {
+        await using var context = CreateContext();
+        var service = CreateService(context);
+
+        context.Operations.Add(new Operation
+        {
+            OperationId = "operation-123",
+            Amount = 1000m,
+            Currency = "RUB",
+            Description = null,
+            Status = OperationStatus.PROCESSING,
+            ProviderPaymentId = null,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        context.OperationEvents.AddRange(
+            new OperationEvent
+            {
+                EventId = 2,
+                OperationId = "operation-123",
+                Type = OperationStatus.PROCESSING,
+                FromStatus = OperationStatus.CREATED,
+                ToStatus = OperationStatus.PROCESSING,
+                Message = "Processing started",
+                OccuredAt = DateTimeOffset.Parse("2026-07-15T12:01:00Z")
+            },
+            new OperationEvent
+            {
+                EventId = 1,
+                OperationId = "operation-123",
+                Type = OperationStatus.CREATED,
+                FromStatus = null,
+                ToStatus = OperationStatus.CREATED,
+                Message = "Operation created",
+                OccuredAt = DateTimeOffset.Parse("2026-07-15T12:00:00Z")
+            });
+        await context.SaveChangesAsync(CancellationToken.None);
+
+        var events = await service.GetEventsAsync("operation-123", CancellationToken.None);
+
+        Assert.Collection(
+            events,
+            first =>
+            {
+                Assert.Equal(1, first.EventId);
+                Assert.Equal(OperationStatus.CREATED, first.Type);
+                Assert.Null(first.FromStatus);
+                Assert.Equal(OperationStatus.CREATED, first.ToStatus);
+                Assert.Equal("Operation created", first.Message);
+                Assert.Equal(DateTimeOffset.Parse("2026-07-15T12:00:00Z"), first.OccurredAt);
+            },
+            second =>
+            {
+                Assert.Equal(2, second.EventId);
+                Assert.Equal(OperationStatus.PROCESSING, second.Type);
+                Assert.Equal(OperationStatus.CREATED, second.FromStatus);
+                Assert.Equal(OperationStatus.PROCESSING, second.ToStatus);
+                Assert.Equal("Processing started", second.Message);
+                Assert.Equal(DateTimeOffset.Parse("2026-07-15T12:01:00Z"), second.OccurredAt);
+            });
     }
 
     private static OperationsDbContext CreateContext()

@@ -49,4 +49,20 @@ public sealed class OperationsController(
             });
         }
     }
+
+    /// <summary>
+    /// Returns operation history events ordered by event id.
+    /// </summary>
+    /// <param name="id">Operation id.</param>
+    /// <param name="cancellationToken">Request cancellation token.</param>
+    /// <returns>History events for the operation.</returns>
+    [HttpGet("{id}/events")]
+    [ProducesResponseType(typeof(IReadOnlyCollection<OperationEventDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyCollection<OperationEventDto>>> GetEventsAsync(
+        string id,
+        CancellationToken cancellationToken)
+    {
+        var events = await operationService.GetEventsAsync(id, cancellationToken);
+        return Ok(events);
+    }
 }

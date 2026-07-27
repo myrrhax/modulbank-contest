@@ -20,5 +20,5 @@ public sealed class Operation
 
     public DateTimeOffset UpdatedAt { get; set; }
 
-    public ICollection<OperationHistory> HistoryEvents { get; init; } = [];
+    public ICollection<OperationEvent> Events { get; init; } = [];
 }

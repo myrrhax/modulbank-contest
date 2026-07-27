@@ -6,6 +6,7 @@ using ModulbankContest.Api.Entities;
 using ModulbankContest.Api.Options;
 using Npgsql;
 using System.Globalization;
+using ModulbankContest.Api.Extensions;
 
 namespace ModulbankContest.Api.Services;
 
@@ -48,7 +49,7 @@ public sealed class OperationService(
                 UpdatedAt = now
             };
 
-            var history = new OperationHistory
+            var operationEvent = new OperationEvent
             {
                 OperationId = operation.OperationId,
                 Type = status,
@@ -59,7 +60,7 @@ public sealed class OperationService(
             };
 
             dbContext.Operations.Add(operation);
-            dbContext.OperationHistory.Add(history);
+            dbContext.OperationEvents.Add(operationEvent);
             await dbContext.SaveChangesAsync(cancellationToken);
 
             if (transaction is not null)
@@ -68,13 +69,32 @@ public sealed class OperationService(
             }
 
             logger.LogInformation("Operation {OperationId} created", operation.OperationId);
-            return ToDto(operation);
+            return operation.ToDto();
         }
         catch (DbUpdateException exception) when (IsUniqueConstraintViolation(exception))
         {
             logger.LogWarning(exception, "Operation with Id {OperationId} already exists", request.OperationId);
+            if (transaction is not null)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
+
             throw new OperationAlreadyExistsException(request.OperationId);
         }
+    }
+
+    public async Task<IReadOnlyCollection<OperationEventDto>> GetEventsAsync(
+        string operationId,
+        CancellationToken cancellationToken)
+    {
+        logger.LogInformation("Loading history events for operation {OperationId}", operationId);
+
+        return await dbContext.OperationEvents
+            .AsNoTracking()
+            .Where(operationEvent => operationEvent.OperationId == operationId)
+            .OrderBy(operationEvent => operationEvent.EventId)
+            .Select(operationEvent => operationEvent.ToDto())
+            .ToListAsync(cancellationToken);
     }
 
     private OperationStatus ParseDefaultStatus()
@@ -88,16 +108,5 @@ public sealed class OperationService(
     {
         return exception.InnerException is PostgresException postgresException
             && postgresException.SqlState == PostgresErrorCodes.UniqueViolation;
-    }
-
-    private static OperationDto ToDto(Operation operation)
-    {
-        return new OperationDto(
-            operation.OperationId,
-            operation.Amount.ToString("F2", CultureInfo.InvariantCulture),
-            operation.Currency,
-            operation.Description,
-            operation.Status,
-            operation.ProviderPaymentId);
     }
 }

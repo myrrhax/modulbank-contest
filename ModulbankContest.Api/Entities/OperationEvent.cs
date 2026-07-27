@@ -1,6 +1,6 @@
 namespace ModulbankContest.Api.Entities;
 
-public sealed class OperationHistory
+public sealed class OperationEvent
 {
     public long EventId { get; init; }
 

@@ -1,10 +1,12 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 using ModulbankContest.Api.Data;
 using ModulbankContest.Api.Options;
 using ModulbankContest.Api.Services;
 using ModulbankContest.Api.Validators;
 using Serilog;
+using System.Reflection;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -24,9 +26,24 @@ builder.Services.AddScoped<IOperationService, OperationService>();
 builder.Services.AddValidatorsFromAssemblyContaining<CreateOperationRequestValidator>();
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Modulbank Contest API",
+        Version = "v1"
+    });
+
+    var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
+    var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
+    options.IncludeXmlComments(xmlPath);
+});
 
 var app = builder.Build();
 
+app.UseSwagger();
+app.UseSwaggerUI();
 app.UseSerilogRequestLogging();
 
 if (app.Configuration.GetSection(DatabaseOptions.SectionName).Get<DatabaseOptions>()?.ApplyMigrationsOnStartup == true)
